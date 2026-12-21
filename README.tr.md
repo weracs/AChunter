@@ -1,74 +1,77 @@
-[![Turkish](https://img.shields.io/badge/lang-T%C3%BCrk%C3%A7e-blue)](README.tr.md)
+[![English](https://img.shields.io/badge/lang-English-blue)](README.md)
 
 # ACHunter
 
-A lightweight, native C# rewrite of SamRewritten - a Steam achievement manager for Windows.
+SamRewritten'in (Steam başarım yöneticisi) hafif sistemler için C# ile yeniden yazımı.
 
-- **Target:** Windows 10/11 (x64), .NET Framework 4.8
-- **UI:** WinForms - fast startup, no extra runtime
-- **Steam access:** directly through `steamclient64.dll`; the game does not need to be launched
+- **Hedef:** Windows 10/11 (x64), .NET Framework 4.8
+- **Arayüz:** WinForms - hızlı açılır, ek çalışma zamanı gerektirmez
+- **Steam erişimi:** `steamclient64.dll` üzerinden doğrudan; oyunu başlatmaya gerek yok
 
-## Features
+## Özellikler
 
-- Full Steam library (~30k owned apps) with search and filters
-- Achievement list per game with icons, rarity percentages, search and sorting
-- Unlock / lock single achievements or in bulk
-- Batch operations across the whole library (unlock, lock, missing only, refresh counts)
-- Stat editor (int / float)
-- Scheduled unlocks spread over a chosen period
-- Change history with one-click undo
-- Backup, restore and JSON import/export
-- Copy a friend's achievement state
-- Idle mode: appear "in game" without launching the app
-- Light / dark theme, Turkish / English UI, tray support, keyboard shortcuts
-- Command-line tool (`achunter-cli.exe`)
+- Tam Steam kütüphanesi (~30 bin uygulama), arama ve filtreler
+- Oyun başına başarım listesi: ikonlar, nadirlik yüzdeleri, arama ve sıralama
+- Tek tek veya toplu başarım açma/kapatma
+- Kütüphane genelinde toplu işlem (aç, kapat, sadece eksikler, sayıları güncelle)
+- İstatistik düzenleme (int / float)
+- Zamanlanmış açma (seçilen süreye yayarak)
+- Değişiklik geçmişi ve tek tıkla geri alma
+- Yedekleme, geri yükleme ve JSON içe/dışa aktarma
+- Arkadaştan başarım durumu kopyalama
+- Idle modu: uygulamayı başlatmadan "oynanıyor" görünme
+- Açık/koyu tema, Türkçe/İngilizce arayüz, tepsi desteği, klavye kısayolları
+- Komut satırı aracı (`achunter-cli.exe`)
 
-## Requirements
+## Gereksinimler
 
-- Windows 10 or 11 (64-bit)
-- .NET Framework 4.8 (preinstalled on Windows 10/11)
-- Steam client running and signed in
+- Windows 10 veya 11 (64-bit)
+- .NET Framework 4.8 (Windows 10/11'de hazır gelir)
+- Steam istemcisi açık ve oturum açılmış olmalı
 
-## Build
+## Derleme
 
-From PowerShell:
+PowerShell'de:
 
 ```powershell
 .\build.ps1
 ```
 
-Outputs `build\ACHunter.exe` (GUI) and `build\achunter-cli.exe` (CLI).
-The Roslyn compiler bundled under `tools\roslyn` is used; nothing else is required.
+Çıktı: `build\ACHunter.exe` (arayüz) ve `build\achunter-cli.exe` (komut satırı).
+`tools\roslyn` altındaki Roslyn derleyicisi kullanılır; başka bir kurulum gerekmez.
+`tools\roslyn` yoksa önce `.\tools\get-roslyn.ps1` çalıştır.
 
-Installer (Inno Setup 6/7):
+Kurulum paketi (Inno Setup 6/7):
 
 ```powershell
 ISCC.exe installer.iss
 ```
 
-Produces `dist\ACHunter-Setup-1.0.0.exe`.
+Sonuç: `dist\ACHunter-Setup-1.0.0.exe`.
 
-## Data files
+## Veri dosyaları
 
-The application keeps its data under `%APPDATA%\ACHunter`:
+Uygulama `%APPDATA%\ACHunter` altında çalışır:
 
-- `appnames.tsv` - app name cache
-- `counts.tsv` - per-game achievement counts
-- `icons\<appid>\` - achievement icons (downloaded once from the Steam CDN)
-- `settings.json` - theme, last game, window size
-- `backups\` - JSON backups
-- `history.json`, `schedule.json` - undo history and scheduled unlocks
-- `crash.log` - details if something goes wrong
+- `appnames.tsv` - uygulama adları önbelleği
+- `counts.tsv` - oyun başına açılan/toplam başarım sayıları
+- `icons\<appid>\` - başarım ikonları (Steam CDN'inden bir kez indirilir)
+- `settings.json` - tema, son oyun, pencere boyutu
+- `backups\` - JSON yedekleri
+- `history.json`, `schedule.json` - geri alma geçmişi ve zamanlanmış açmalar
+- `crash.log` - bir hata olursa ayrıntılar
 
-## Project layout
+## Proje yapısı
 
 ```
-src\Core   - Steam access, VDF/schema parsing, backups, settings (shared library)
-src\Cli    - command-line frontend
-src\Gui    - WinForms frontend
+src\Core   - Steam erişimi, VDF/şema ayrıştırma, yedekleme, ayarlar (paylaşılan kütüphane)
+src\Cli    - komut satırı arayüzü
+src\Gui    - WinForms arayüzü
 ```
 
-## License
+Mimari notları için `docs\DEVELOPMENT.md` dosyasına bak.
 
-GPL-3.0. Inspired by SamRewritten (PaulCombal and contributors) and Gibbed's
-SteamAchievementManager.
+## Lisans
+
+GPL-3.0. SamRewritten (PaulCombal ve katkıda bulunanlar) ile Gibbed'in
+SteamAchievementManager projesinden ilham almıştır.
