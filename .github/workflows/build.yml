@@ -20,6 +20,18 @@ jobs:
         shell: powershell
         run: .\tools\get-roslyn.ps1
 
+      - name: Set version from tag
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: powershell
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $file = 'src\Gui\Properties\AssemblyInfo.cs'
+          $text = Get-Content $file -Raw
+          $text = [regex]::Replace($text, 'AssemblyVersion\("[^"]+"\)', 'AssemblyVersion("' + $version + '.0")')
+          $text = [regex]::Replace($text, 'AssemblyFileVersion\("[^"]+"\)', 'AssemblyFileVersion("' + $version + '.0")')
+          $text = [regex]::Replace($text, 'AssemblyInformationalVersion\("[^"]+"\)', 'AssemblyInformationalVersion("' + $version + '")')
+          Set-Content $file $text
+
       - name: Build
         shell: powershell
         run: .\build.ps1
