@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Achunter.Core.Apps;
 using Achunter.Core.Backup;
@@ -78,13 +79,19 @@ namespace Achunter.Gui
         // --- ust baslik ---
         private Label _lblGameTitle;
         private Label _lblGameSub;
+        private Label _lblDashGames;
+        private Label _lblDashInstalled;
+        private Label _lblDashSchema;
+        private Label _lblDashAch;
 
         // --- gezinme ---
+        private Button _btnNavDash;
         private Button _btnNavAch;
         private Button _btnNavStats;
         private Button _btnNavBatch;
         private Button _btnNavBackup;
         private Panel _pageHost;
+        private Panel _pageDash;
         private Panel _pageAch;
         private Panel _pageStats;
         private Panel _pageBatch;
@@ -153,7 +160,7 @@ namespace Achunter.Gui
             _filter = string.IsNullOrEmpty(_settings.Filter) ? "all" : _settings.Filter;
             _theme = _settings.DarkTheme ? Theme.Dark : Theme.Light;
 
-            Text = "ACHunter - Steam Başarım Yöneticisi";
+            Text = "ACHunter 1.0.2 - Steam Başarım Yöneticisi";
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             Rectangle workArea = Screen.PrimaryScreen.WorkingArea;
             int maxWidth = Math.Max(900, workArea.Width - 20);
@@ -201,6 +208,158 @@ namespace Achunter.Gui
 
             body.Controls.Add(BuildSidebar(), 0, 0);
             body.Controls.Add(BuildContent(), 1, 0);
+            SetupTooltips();
+#if CUSTOM_CHROME
+            FormBorderStyle = FormBorderStyle.None;
+            Panel caption = BuildCaption();
+            Controls.Add(caption);
+            Resize += delegate
+            {
+                if (WindowState == FormWindowState.Maximized)
+                    MaximizedBounds = Screen.FromControl(this).WorkingArea;
+            };
+#endif
+        }
+
+#if CUSTOM_CHROME
+        private const int WmNcHitTest = 0x84;
+        private const int WmNcLButtonDown = 0xA1;
+
+        [DllImport("user32.dll")]
+        private static extern bool ReleaseCapture();
+
+        [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessagePtr(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        private Panel BuildCaption()
+        {
+            Panel caption = new Panel();
+            caption.Dock = DockStyle.Top;
+            caption.Height = 32;
+            caption.BackColor = _theme.Surface;
+
+            PictureBox icon = new PictureBox();
+            icon.Size = new Size(16, 16);
+            icon.Location = new Point(10, 8);
+            icon.SizeMode = PictureBoxSizeMode.StretchImage;
+            try { icon.Image = Icon.ToBitmap(); } catch { }
+            caption.Controls.Add(icon);
+
+            Label title = new Label();
+            title.Text = "ACHunter";
+            title.AutoSize = true;
+            title.Location = new Point(34, 8);
+            caption.Controls.Add(title);
+
+            Button close = CaptionButton("\u2715");
+            close.Click += delegate { Close(); };
+            Button maximize = CaptionButton("\u25A1");
+            maximize.Click += delegate
+            {
+                WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+            };
+            Button minimize = CaptionButton("\u2014");
+            minimize.Click += delegate { WindowState = FormWindowState.Minimized; };
+            caption.Controls.Add(close);
+            caption.Controls.Add(maximize);
+            caption.Controls.Add(minimize);
+            caption.Resize += delegate
+            {
+                close.Left = caption.Width - close.Width;
+                maximize.Left = close.Left - maximize.Width;
+                minimize.Left = maximize.Left - minimize.Width;
+            };
+
+            caption.MouseDown += DragCaption;
+            icon.MouseDown += DragCaption;
+            title.MouseDown += DragCaption;
+            caption.DoubleClick += delegate { maximize.PerformClick(); };
+            return caption;
+        }
+
+        private Button CaptionButton(string text)
+        {
+            Button b = new Button();
+            b.Text = text;
+            b.FlatStyle = FlatStyle.Flat;
+            b.FlatAppearance.BorderSize = 0;
+            b.Size = new Size(46, 32);
+            b.Top = 0;
+            b.BackColor = _theme.Surface;
+            b.ForeColor = _theme.Text;
+            b.TabStop = false;
+            return b;
+        }
+
+        private void DragCaption(object sender, MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left)
+                return;
+            ReleaseCapture();
+            SendMessagePtr(Handle, WmNcLButtonDown, (IntPtr)2, IntPtr.Zero);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == WmNcHitTest)
+            {
+                base.WndProc(ref m);
+                int lp = m.LParam.ToInt32();
+                Point pos = PointToClient(new Point(lp & 0xFFFF, (lp >> 16) & 0xFFFF));
+                const int edge = 6;
+                bool left = pos.X <= edge;
+                bool right = pos.X >= ClientSize.Width - edge;
+                bool top = pos.Y <= edge;
+                bool bottom = pos.Y >= ClientSize.Height - edge;
+                if (left || right || top || bottom)
+                {
+                    if (top && left) m.Result = (IntPtr)13;
+                    else if (top && right) m.Result = (IntPtr)14;
+                    else if (bottom && left) m.Result = (IntPtr)16;
+                    else if (bottom && right) m.Result = (IntPtr)17;
+                    else if (left) m.Result = (IntPtr)10;
+                    else if (right) m.Result = (IntPtr)11;
+                    else if (top) m.Result = (IntPtr)12;
+                    else if (bottom) m.Result = (IntPtr)15;
+                }
+                return;
+            }
+            base.WndProc(ref m);
+        }
+#endif
+
+        /// <summary>Kontrollere aciklama balonlari ekler.</summary>
+        private void SetupTooltips()
+        {
+            ToolTip tip = new ToolTip();
+            tip.AutoPopDelay = 8000;
+            tip.InitialDelay = 400;
+            tip.ReshowDelay = 100;
+            tip.SetToolTip(_txtSearch, "Oyun adı veya AppID ile ara (Ctrl+F)");
+            tip.SetToolTip(_lstGames, "Çoklu seçim: Ctrl / Shift");
+            tip.SetToolTip(_btnFilterAll, "Tüm uygulamalar");
+            tip.SetToolTip(_btnFilterInstalled, "Sadece kurulu oyunlar");
+            tip.SetToolTip(_btnFilterSchema, "Başarım şeması bulunan oyunlar");
+            tip.SetToolTip(_txtAchSearch, "Başarım adı veya API adı ile ara");
+            tip.SetToolTip(_cboAchSort, "Başarımları sırala");
+            tip.SetToolTip(_dgvAch, "Satırı çift tıklayarak seçimi değiştir; butonlarla uygula");
+            tip.SetToolTip(_btnUnlockAll, "Bu oyundaki tüm başarımları aç");
+            tip.SetToolTip(_btnLockAll, "Bu oyundaki tüm başarımları kapat");
+            tip.SetToolTip(_btnUnlockSel, "Seçili başarımları aç");
+            tip.SetToolTip(_btnLockSel, "Seçili başarımları kapat");
+            tip.SetToolTip(_btnRefreshAch, "Başarım durumlarını Steam'den yeniden oku (F5)");
+            tip.SetToolTip(_chkIdle, "Steam'de oyunu oynuyormuş gibi görün (oyunu başlatmadan)");
+            tip.SetToolTip(_btnUndo, "Son işlemi geri al");
+            tip.SetToolTip(_btnSchedule, "Seçili başarımları bir süreye yayarak aç");
+            tip.SetToolTip(_btnCopyFriend, "Bir arkadaşın başarım durumunu kopyala");
+            tip.SetToolTip(_dgvStats, "Değeri düzenleyip Uygula'ya bas");
+            tip.SetToolTip(_cboBatchOp, "Uygulanacak işlem");
+            tip.SetToolTip(_cboBatchSource, "Hangi oyunlar üzerinde çalışacağı");
+            tip.SetToolTip(_numBatchLimit, "İşlenecek en fazla oyun sayısı (0 = sınırsız)");
+            tip.SetToolTip(_numBatchDelay, "Her oyundan sonra beklenecek süre");
+            tip.SetToolTip(_btnBatchStart, "Toplu işlemi başlat");
+            tip.SetToolTip(_btnBatchStop, "Toplu işlemi durdur");
+            tip.SetToolTip(_lstScheduled, "Zamanlanmış başarımlar; uygulama açıkken çalışır");
         }
 
         private void BuildMenu()
@@ -209,36 +368,33 @@ namespace Achunter.Gui
             menu.Padding = new Padding(10, 6, 0, 6);
             menu.Font = new Font("Segoe UI", 9.5F);
             menu.ShowItemToolTips = false;
-            ToolStripMenuItem fileMenu = new ToolStripMenuItem("Dosya");
-            fileMenu.DropDownItems.Add(new ToolStripMenuItem("Dışarı Aktar...", null, delegate { ExportBackup(); }));
-            fileMenu.DropDownItems.Add(new ToolStripMenuItem("İçe Aktar...", null, delegate { ImportBackup(); }));
+            ToolStripMenuItem fileMenu = new ToolStripMenuItem("File");
+            fileMenu.DropDownItems.Add(new ToolStripMenuItem("Export...", null, delegate { ExportBackup(); }));
+            fileMenu.DropDownItems.Add(new ToolStripMenuItem("Import...", null, delegate { ImportBackup(); }));
             fileMenu.DropDownItems.Add(new ToolStripSeparator());
-            fileMenu.DropDownItems.Add(new ToolStripMenuItem("Çıkış", null, delegate { Close(); }));
+            fileMenu.DropDownItems.Add(new ToolStripMenuItem("Exit", null, delegate { Close(); }));
             menu.Items.Add(fileMenu);
 
             ToolStripMenuItem steamMenu = new ToolStripMenuItem("Steam");
-            steamMenu.DropDownItems.Add(new ToolStripMenuItem("Yeniden Bağlan", null, delegate { Reconnect(); }));
-            steamMenu.DropDownItems.Add(new ToolStripMenuItem("Kütüphaneyi Yenile", null, delegate { ReloadLibrary(); }));
+            steamMenu.DropDownItems.Add(new ToolStripMenuItem("Reconnect", null, delegate { Reconnect(); }));
+            steamMenu.DropDownItems.Add(new ToolStripMenuItem("Reload Library", null, delegate { ReloadLibrary(); }));
             menu.Items.Add(steamMenu);
 
-            ToolStripMenuItem viewMenu = new ToolStripMenuItem("Görünüm");
-            viewMenu.DropDownItems.Add(new ToolStripMenuItem("Koyu Tema", null, delegate { SetTheme(Theme.Dark); }));
-            viewMenu.DropDownItems.Add(new ToolStripMenuItem("Açık Tema", null, delegate { SetTheme(Theme.Light); }));
+            ToolStripMenuItem viewMenu = new ToolStripMenuItem("View");
+            viewMenu.DropDownItems.Add(new ToolStripMenuItem("Dark Theme", null, delegate { SetTheme(Theme.Dark); }));
+            viewMenu.DropDownItems.Add(new ToolStripMenuItem("Light Theme", null, delegate { SetTheme(Theme.Light); }));
             viewMenu.DropDownItems.Add(new ToolStripSeparator());
-            ToolStripMenuItem trayItem = new ToolStripMenuItem("Küçültünce tepsiye gizle");
+            ToolStripMenuItem trayItem = new ToolStripMenuItem("Minimize to tray");
             trayItem.CheckOnClick = true;
             trayItem.Checked = _settings.MinimizeToTray;
             trayItem.CheckedChanged += delegate { _settings.MinimizeToTray = trayItem.Checked; };
             viewMenu.DropDownItems.Add(trayItem);
-            viewMenu.DropDownItems.Add(new ToolStripSeparator());
-            viewMenu.DropDownItems.Add(new ToolStripMenuItem("English", null, delegate { SetLanguage("en"); }));
-            viewMenu.DropDownItems.Add(new ToolStripMenuItem("Turkce", null, delegate { SetLanguage("tr"); }));
             menu.Items.Add(viewMenu);
 
-            ToolStripMenuItem helpMenu = new ToolStripMenuItem("Yardım");
-            helpMenu.DropDownItems.Add(new ToolStripMenuItem("Güncelleme Kontrol Et", null, delegate { CheckForUpdatesAuto(); }));
-            helpMenu.DropDownItems.Add(new ToolStripMenuItem("Hakkında", null, delegate { ShowAbout(); }));
-            helpMenu.DropDownItems.Add(new ToolStripMenuItem("Öneri / Hata Bildirimi", null, delegate { ShowFeedbackDialog(); }));
+            ToolStripMenuItem helpMenu = new ToolStripMenuItem("Help");
+            helpMenu.DropDownItems.Add(new ToolStripMenuItem("Check for Updates", null, delegate { CheckForUpdatesAuto(); }));
+            helpMenu.DropDownItems.Add(new ToolStripMenuItem("About", null, delegate { ShowAbout(); }));
+            helpMenu.DropDownItems.Add(new ToolStripMenuItem("Feedback / Bug Report", null, delegate { ShowFeedbackDialog(); }));
             menu.Items.Add(helpMenu);
 
             MainMenuStrip = menu;
@@ -262,7 +418,7 @@ namespace Achunter.Gui
             header.AutoSize = true;
             header.Dock = DockStyle.Fill;
             Label title = new Label();
-            title.Text = "KÜTÜPHANE";
+            title.Text = "LIBRARY";
             title.Font = _fontHeader;
             title.AutoSize = true;
             title.Location = new Point(0, 4);
@@ -292,9 +448,9 @@ namespace Achunter.Gui
             filters.AutoSize = true;
             filters.WrapContents = false;
             filters.Margin = new Padding(0, 0, 0, 8);
-            _btnFilterAll = FilterButton("Tümü", "all");
-            _btnFilterInstalled = FilterButton("Kurulu", "installed");
-            _btnFilterSchema = FilterButton("Başarımlı", "schema");
+            _btnFilterAll = FilterButton("All", "all");
+            _btnFilterInstalled = FilterButton("Installed", "installed");
+            _btnFilterSchema = FilterButton("With achievements", "schema");
             filters.Controls.Add(_btnFilterAll);
             filters.Controls.Add(_btnFilterInstalled);
             filters.Controls.Add(_btnFilterSchema);
@@ -312,7 +468,7 @@ namespace Achunter.Gui
             side.Controls.Add(_lstGames, 0, 3);
 
             Label hint = new Label();
-            hint.Text = "Çoklu seçim: Ctrl / Shift  -  Toplu işlemde kullanılır";
+            hint.Text = "Multi-select: Ctrl / Shift  -  used in batch operations";
             hint.Font = _fontSmall;
             hint.AutoSize = true;
             hint.Margin = new Padding(0, 8, 0, 0);
@@ -354,12 +510,12 @@ namespace Achunter.Gui
             Panel header = new Panel();
             header.Dock = DockStyle.Fill;
             _lblGameTitle = new Label();
-            _lblGameTitle.Text = "Bir oyun seçin";
+            _lblGameTitle.Text = "ACHunter'a hoş geldin";
             _lblGameTitle.Font = _fontTitle;
             _lblGameTitle.AutoSize = true;
             _lblGameTitle.Location = new Point(0, 6);
             _lblGameSub = new Label();
-            _lblGameSub.Text = "";
+            _lblGameSub.Text = "Soldan bir oyun seç: başarımlar, istatistikler ve toplu işlemler burada görünecek.";
             _lblGameSub.Font = _fontSmall;
             _lblGameSub.AutoSize = true;
             _lblGameSub.Location = new Point(2, 44);
@@ -370,10 +526,12 @@ namespace Achunter.Gui
             FlowLayoutPanel nav = new FlowLayoutPanel();
             nav.Dock = DockStyle.Fill;
             nav.WrapContents = false;
-            _btnNavAch = NavButton("Başarımlar", "ach");
-            _btnNavStats = NavButton("İstatistikler", "stats");
-            _btnNavBatch = NavButton("Toplu İşlem", "batch");
-            _btnNavBackup = NavButton("Yedekler", "backup");
+            _btnNavDash = NavButton("Dashboard", "dash");
+            _btnNavAch = NavButton("Achievements", "ach");
+            _btnNavStats = NavButton("Statistics", "stats");
+            _btnNavBatch = NavButton("Batch", "batch");
+            _btnNavBackup = NavButton("Backups", "backup");
+            nav.Controls.Add(_btnNavDash);
             nav.Controls.Add(_btnNavAch);
             nav.Controls.Add(_btnNavStats);
             nav.Controls.Add(_btnNavBatch);
@@ -384,11 +542,12 @@ namespace Achunter.Gui
             _pageHost.Dock = DockStyle.Fill;
             content.Controls.Add(_pageHost, 0, 2);
 
+            _pageDash = BuildDashboardPage();
             _pageAch = BuildAchievementsPage();
             _pageStats = BuildStatsPage();
             _pageBatch = BuildBatchPage();
             _pageBackup = BuildBackupPage();
-            foreach (Panel page in new Panel[] { _pageAch, _pageStats, _pageBatch, _pageBackup })
+            foreach (Panel page in new Panel[] { _pageDash, _pageAch, _pageStats, _pageBatch, _pageBackup })
             {
                 page.Dock = DockStyle.Fill;
                 page.Visible = false;
@@ -417,14 +576,17 @@ namespace Achunter.Gui
         private void ShowPage(string key)
         {
             _activePage = key;
+            _pageDash.Visible = key == "dash";
             _pageAch.Visible = key == "ach";
             _pageStats.Visible = key == "stats";
             _pageBatch.Visible = key == "batch";
             _pageBackup.Visible = key == "backup";
+            StyleNav(_btnNavDash, key == "dash");
             StyleNav(_btnNavAch, key == "ach");
             StyleNav(_btnNavStats, key == "stats");
             StyleNav(_btnNavBatch, key == "batch");
             StyleNav(_btnNavBackup, key == "backup");
+            UpdateDashboard();
         }
 
         private void StyleNav(Button b, bool active)
@@ -449,13 +611,13 @@ namespace Achunter.Gui
             FlowLayoutPanel bar = new FlowLayoutPanel();
             bar.Dock = DockStyle.Fill;
             bar.WrapContents = false;
-            _btnUnlockAll = ToolButton("Tümünü Aç", delegate { ApplyAchievements(true, true); }, true);
-            _btnLockAll = ToolButton("Tümünü Kapat", delegate { ApplyAchievements(false, true); }, false);
-            _btnUnlockSel = ToolButton("Seçilenleri Aç", delegate { ApplyAchievements(true, false); }, false);
-            _btnLockSel = ToolButton("Seçilenleri Kapat", delegate { ApplyAchievements(false, false); }, false);
+            _btnUnlockAll = ToolButton("Unlock All", delegate { ApplyAchievements(true, true); }, true);
+            _btnLockAll = ToolButton("Lock All", delegate { ApplyAchievements(false, true); }, false);
+            _btnUnlockSel = ToolButton("Unlock Selected", delegate { ApplyAchievements(true, false); }, false);
+            _btnLockSel = ToolButton("Lock Selected", delegate { ApplyAchievements(false, false); }, false);
             _btnRefreshAch = ToolButton("Yenile", delegate { RefreshAchievementStates(); }, false);
             _chkSelectAll = new CheckBox();
-            _chkSelectAll.Text = "Tümünü seç";
+            _chkSelectAll.Text = "Select all";
             _chkSelectAll.AutoSize = true;
             _chkSelectAll.Margin = new Padding(12, 8, 0, 0);
             _chkSelectAll.CheckedChanged += delegate { SetAllChecked(_chkSelectAll.Checked); };
@@ -467,7 +629,7 @@ namespace Achunter.Gui
             bar.Controls.Add(_chkSelectAll);
             bar.WrapContents = true;
             _chkIdle = new CheckBox();
-            _chkIdle.Text = "Oynuyor gibi göster (idle)";
+            _chkIdle.Text = "Show as playing (idle)";
             _chkIdle.AutoSize = true;
             _chkIdle.Margin = new Padding(24, 8, 0, 0);
             _chkIdle.CheckedChanged += delegate { ToggleIdle(); };
@@ -483,7 +645,7 @@ namespace Achunter.Gui
             searchBar.WrapContents = false;
             searchBar.Padding = new Padding(0, 2, 0, 2);
             Label searchLabel = new Label();
-            searchLabel.Text = "Ara:";
+            searchLabel.Text = "Search:";
             searchLabel.AutoSize = true;
             searchLabel.Margin = new Padding(0, 8, 6, 0);
             _txtAchSearch = new TextBox();
@@ -491,26 +653,26 @@ namespace Achunter.Gui
             _txtAchSearch.Margin = new Padding(0, 6, 12, 0);
             _txtAchSearch.TextChanged += delegate { RebuildAchievementGrid(); };
             Label sortLabel = new Label();
-            sortLabel.Text = "Sırala:";
+            sortLabel.Text = "Sort:";
             sortLabel.AutoSize = true;
             sortLabel.Margin = new Padding(0, 8, 6, 0);
             _cboAchSort = new ComboBox();
             _cboAchSort.DropDownStyle = ComboBoxStyle.DropDownList;
             _cboAchSort.Width = 190;
             _cboAchSort.Margin = new Padding(0, 6, 12, 0);
-            _cboAchSort.Items.Add("Varsayılan");
-            _cboAchSort.Items.Add("Kilitli önce");
-            _cboAchSort.Items.Add("Ada göre");
-            _cboAchSort.Items.Add("Nadirlik (yüksek önce)");
+            _cboAchSort.Items.Add("Default");
+            _cboAchSort.Items.Add("Locked first");
+            _cboAchSort.Items.Add("By name");
+            _cboAchSort.Items.Add("Rarity (high first)");
             _cboAchSort.SelectedIndex = 0;
             _cboAchSort.SelectedIndexChanged += delegate { RebuildAchievementGrid(); };
             searchBar.Controls.Add(searchLabel);
             searchBar.Controls.Add(_txtAchSearch);
             searchBar.Controls.Add(sortLabel);
             searchBar.Controls.Add(_cboAchSort);
-            _btnUndo = ToolButton("Geri Al", delegate { UndoLast(); }, false);
-            _btnSchedule = ToolButton("Zamanla...", delegate { ScheduleAchievements(); }, false);
-            _btnCopyFriend = ToolButton("Arkadaştan...", delegate { CopyFromFriendDialog(); }, false);
+            _btnUndo = ToolButton("Undo", delegate { UndoLast(); }, false);
+            _btnSchedule = ToolButton("Schedule...", delegate { ScheduleAchievements(); }, false);
+            _btnCopyFriend = ToolButton("From friend...", delegate { CopyFromFriendDialog(); }, false);
             _btnUndo.Margin = new Padding(0, 4, 8, 0);
             _btnSchedule.Margin = new Padding(0, 4, 8, 0);
             _btnCopyFriend.Margin = new Padding(0, 4, 8, 0);
@@ -536,12 +698,12 @@ namespace Achunter.Gui
             icon.SortMode = DataGridViewColumnSortMode.NotSortable;
             icon.DefaultCellStyle.NullValue = null;
             _dgvAch.Columns.Add(icon);
-            _dgvAch.Columns.Add(GridColumn("API Adı", "colApi", 170, true));
+            _dgvAch.Columns.Add(GridColumn("API Name", "colApi", 170, true));
             _dgvAch.Columns.Add(GridColumn("Ad", "colName", 210, true));
-            DataGridViewTextBoxColumn desc = GridColumn("Açıklama", "colDesc", 300, true);
+            DataGridViewTextBoxColumn desc = GridColumn("Description", "colDesc", 300, true);
             desc.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
             _dgvAch.Columns.Add(desc);
-            _dgvAch.Columns.Add(GridColumn("Açılış Zamanı", "colTime", 130, true));
+            _dgvAch.Columns.Add(GridColumn("Unlock Time", "colTime", 130, true));
             _dgvAch.Columns.Add(GridColumn("Nadirlik", "colPercent", 80, true));
             _dgvAch.CellDoubleClick += delegate(object s, DataGridViewCellEventArgs e)
             {
@@ -574,7 +736,7 @@ namespace Achunter.Gui
             page.Controls.Add(layout);
 
             Label note = new Label();
-            note.Text = "İstatistik değerlerini düzenleyebilirsiniz. Bazı istatistikler oyun tarafından sınırlandırılır.";
+            note.Text = "You can edit statistic values. Some statistics are limited by the game.";
             note.AutoSize = true;
             note.Margin = new Padding(0, 0, 0, 8);
             layout.Controls.Add(note, 0, 0);
@@ -582,10 +744,10 @@ namespace Achunter.Gui
             _dgvStats = new DataGridView();
             SetupGrid(_dgvStats);
             _dgvStats.SelectionMode = DataGridViewSelectionMode.CellSelect;
-            _dgvStats.Columns.Add(GridColumn("İstatistik", "colStatName", 230, true));
-            _dgvStats.Columns.Add(GridColumn("API Adı", "colStatApi", 240, true));
+            _dgvStats.Columns.Add(GridColumn("Statistic", "colStatName", 230, true));
+            _dgvStats.Columns.Add(GridColumn("API Name", "colStatApi", 240, true));
             _dgvStats.Columns.Add(GridColumn("Tur", "colStatType", 70, true));
-            DataGridViewTextBoxColumn value = GridColumn("Değer", "colStatValue", 160, false);
+            DataGridViewTextBoxColumn value = GridColumn("Value", "colStatValue", 160, false);
             value.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
             _dgvStats.Columns.Add(value);
             layout.Controls.Add(_dgvStats, 0, 1);
@@ -631,37 +793,37 @@ namespace Achunter.Gui
             card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            card.Controls.Add(FieldLabel("İşlem"), 0, 0);
+            card.Controls.Add(FieldLabel("Operation"), 0, 0);
             _cboBatchOp = new ComboBox();
             _cboBatchOp.DropDownStyle = ComboBoxStyle.DropDownList;
             _cboBatchOp.Dock = DockStyle.Fill;
-            _cboBatchOp.Items.Add("Tüm başarımları aç");
-            _cboBatchOp.Items.Add("Tüm başarımları kapat");
-            _cboBatchOp.Items.Add("Sadece eksik başarımları aç");
-            _cboBatchOp.Items.Add("Başarım sayılarını güncelle");
+            _cboBatchOp.Items.Add("Unlock all achievements");
+            _cboBatchOp.Items.Add("Lock all achievements");
+            _cboBatchOp.Items.Add("Unlock missing only");
+            _cboBatchOp.Items.Add("Update achievement counts");
             _cboBatchOp.SelectedIndex = 0;
             card.Controls.Add(_cboBatchOp, 1, 0);
 
-            card.Controls.Add(FieldLabel("Kaynak"), 2, 0);
+            card.Controls.Add(FieldLabel("Source"), 2, 0);
             _cboBatchSource = new ComboBox();
             _cboBatchSource.DropDownStyle = ComboBoxStyle.DropDownList;
             _cboBatchSource.Dock = DockStyle.Fill;
-            _cboBatchSource.Items.Add("Filtredeki liste");
-            _cboBatchSource.Items.Add("Tüm kütüphane");
-            _cboBatchSource.Items.Add("Kurulu oyunlar");
-            _cboBatchSource.Items.Add("Başarım şeması olanlar");
-            _cboBatchSource.Items.Add("Seçilen oyunlar");
+            _cboBatchSource.Items.Add("Filtered list");
+            _cboBatchSource.Items.Add("Whole library");
+            _cboBatchSource.Items.Add("Installed games");
+            _cboBatchSource.Items.Add("With schema");
+            _cboBatchSource.Items.Add("Selected games");
             _cboBatchSource.SelectedIndex = 0;
             card.Controls.Add(_cboBatchSource, 3, 0);
 
-            card.Controls.Add(FieldLabel("Limit (0 = sınırsız)"), 0, 1);
+            card.Controls.Add(FieldLabel("Limit (0 = unlimited)"), 0, 1);
             _numBatchLimit = new NumericUpDown();
             _numBatchLimit.Maximum = 1000000;
             _numBatchLimit.Value = 0;
             _numBatchLimit.Dock = DockStyle.Fill;
             card.Controls.Add(_numBatchLimit, 1, 1);
 
-            card.Controls.Add(FieldLabel("Gecikme (ms)"), 2, 1);
+            card.Controls.Add(FieldLabel("Delay (ms)"), 2, 1);
             _numBatchDelay = new NumericUpDown();
             _numBatchDelay.Maximum = 10000;
             _numBatchDelay.Increment = 25;
@@ -670,7 +832,7 @@ namespace Achunter.Gui
             card.Controls.Add(_numBatchDelay, 3, 1);
 
             Label warn = new Label();
-            warn.Text = "Uyarı: Bu işlem çok sayıda oyunda başarım/istatistik değiştirir ve Steam'e yazar. Önce bir deneme listesiyle test edin.";
+            warn.Text = "Warning: this changes achievements/stats in many games and writes to Steam. Test with a small list first.";
             warn.AutoSize = true;
             warn.Font = _fontSmall;
             warn.Margin = new Padding(0, 10, 0, 0);
@@ -693,7 +855,7 @@ namespace Achunter.Gui
             _prgBatch.Dock = DockStyle.Fill;
             _prgBatch.Height = 20;
             _lblBatchStatus = new Label();
-            _lblBatchStatus.Text = "Hazır.";
+            _lblBatchStatus.Text = "Ready.";
             _lblBatchStatus.AutoSize = true;
             _lblBatchStatus.Margin = new Padding(10, 5, 0, 0);
             progressRow.Controls.Add(_btnBatchStart, 0, 0);
@@ -712,7 +874,7 @@ namespace Achunter.Gui
             layout.Controls.Add(_txtBatchLog, 0, 4);
 
             Label scheduledLabel = new Label();
-            scheduledLabel.Text = "Zamanlanmış işlemler (uygulama açıkken çalışır):";
+            scheduledLabel.Text = "Scheduled operations (runs while the app is open):";
             scheduledLabel.AutoSize = true;
             scheduledLabel.Margin = new Padding(0, 8, 0, 4);
             layout.Controls.Add(scheduledLabel, 0, 2);
@@ -732,7 +894,7 @@ namespace Achunter.Gui
             scheduledButtons.FlowDirection = FlowDirection.TopDown;
             scheduledButtons.WrapContents = false;
             _btnRefreshScheduled = ToolButton("Yenile", delegate { RefreshScheduledList(); }, false);
-            _btnCancelScheduled = ToolButton("İptal Et", delegate { CancelScheduled(); }, false);
+            _btnCancelScheduled = ToolButton("Cancel", delegate { CancelScheduled(); }, false);
             scheduledButtons.Controls.Add(_btnRefreshScheduled);
             scheduledButtons.Controls.Add(_btnCancelScheduled);
             scheduledPanel.Controls.Add(scheduledButtons, 1, 0);
@@ -755,7 +917,7 @@ namespace Achunter.Gui
             page.Controls.Add(layout);
 
             Label note = new Label();
-            note.Text = "Yedekler %APPDATA%\\ACHunter\\backups klasorunde saklanir.";
+            note.Text = "Backups %APPDATA%\\ACHunter\\backups klasorunde saklanir.";
             note.AutoSize = true;
             note.Margin = new Padding(0, 0, 0, 8);
             layout.Controls.Add(note, 0, 0);
@@ -770,11 +932,11 @@ namespace Achunter.Gui
             buttons.Dock = DockStyle.Fill;
             buttons.WrapContents = true;
             buttons.Margin = new Padding(0, 10, 0, 10);
-            _btnBackupNow = ToolButton("Yedek Al", delegate { BackupNow(); }, true);
-            _btnRestoreBackup = ToolButton("Geri Yükle", delegate { RestoreSelectedBackup(); }, false);
-            _btnExport = ToolButton("Dışarı Aktar...", delegate { ExportBackup(); }, false);
-            _btnImport = ToolButton("İçe Aktar...", delegate { ImportBackup(); }, false);
-            _btnDeleteBackup = ToolButton("Sil", delegate { DeleteSelectedBackup(); }, false);
+            _btnBackupNow = ToolButton("Back up", delegate { BackupNow(); }, true);
+            _btnRestoreBackup = ToolButton("Restore", delegate { RestoreSelectedBackup(); }, false);
+            _btnExport = ToolButton("Export...", delegate { ExportBackup(); }, false);
+            _btnImport = ToolButton("Import...", delegate { ImportBackup(); }, false);
+            _btnDeleteBackup = ToolButton("Delete", delegate { DeleteSelectedBackup(); }, false);
             _btnOpenBackupDir = ToolButton("Klasoru A\u00e7", delegate { OpenBackupFolder(); }, false);
             buttons.Controls.Add(_btnBackupNow);
             buttons.Controls.Add(_btnRestoreBackup);

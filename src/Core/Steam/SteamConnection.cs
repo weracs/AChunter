@@ -86,20 +86,20 @@ namespace Achunter.Core.Steam
         private void Open()
         {
             if (IntPtr.Size != 8)
-                throw new SteamException("ACHunter su anda yalnizca 64-bit sureclerde Steam'e baglanabilir.");
+                throw new SteamException("ACHunter can only connect to Steam from a 64-bit process.");
 
             if (string.IsNullOrEmpty(SteamPath))
-                throw new SteamException("Steam kurulumu bulunamadi.");
+                throw new SteamException("Steam installation not found.");
 
             string dll = SteamLocator.FindSteamClientDll(SteamPath);
             if (dll == null)
-                throw new SteamException("steamclient64.dll bulunamadi: " + SteamPath);
+                throw new SteamException("steamclient64.dll not found: " + SteamPath);
 
             _library = NativeMethods.LoadLibraryExW(dll, IntPtr.Zero, NativeMethods.LOAD_WITH_ALTERED_SEARCH_PATH);
             if (_library == IntPtr.Zero)
             {
                 int err = Marshal.GetLastWin32Error();
-                throw new SteamException("steamclient64.dll yuklenemedi (hata " + err + "): " + dll);
+                throw new SteamException("steamclient64.dll could not be loaded (error " + err + "): " + dll);
             }
 
             IntPtr enginePtr = CreateInterface(EngineInterface);
@@ -108,7 +108,7 @@ namespace Achunter.Core.Steam
             if (enginePtr == IntPtr.Zero)
                 enginePtr = CreateInterface("SteamClient020");
             if (enginePtr == IntPtr.Zero)
-                throw new SteamException("IClientEngine arayuzu olusturulamadi. Steam calisiyor mu?");
+                throw new SteamException("Could not create the IClientEngine interface. Is Steam running?");
 
             _engine = enginePtr;
 
@@ -120,11 +120,11 @@ namespace Achunter.Core.Steam
 
             _pipe = createPipe(_engine);
             if (_pipe == 0)
-                throw new SteamException("Steam pipe olusturulamadi. Steam calisiyor mu?");
+                throw new SteamException("Could not create a Steam pipe. Is Steam running?");
 
             _user = connectUser(_engine, _pipe);
             if (_user == 0)
-                throw new SteamException("Steam kullanicisina baglanilamadi. Steam'de oturum acilmis mi?");
+                throw new SteamException("Could not connect to the Steam user. Is Steam signed in?");
 
             _connected = true;
 
@@ -150,7 +150,7 @@ namespace Achunter.Core.Steam
             }
 
             if (statsPtr == IntPtr.Zero)
-                throw new SteamException("IClientUserStatsMap arayuzu alinamadi.");
+                throw new SteamException("Could not obtain the IClientUserStatsMap interface.");
 
             _stats = new StatsMap(statsPtr);
             SetupAppEnumeration();
@@ -326,7 +326,7 @@ namespace Achunter.Core.Steam
         {
             IntPtr fn = VTableProbe.Func(_engine, slot);
             if (fn == IntPtr.Zero)
-                throw new SteamException("IClientEngine metodu bulunamadi (slot " + slot + ").");
+                throw new SteamException("IClientEngine method not found (slot " + slot + ").");
             return (T)(object)Marshal.GetDelegateForFunctionPointer(fn, typeof(T));
         }
 
@@ -334,7 +334,7 @@ namespace Achunter.Core.Steam
         {
             IntPtr proc = NativeMethods.GetProcAddress(_library, "CreateInterface");
             if (proc == IntPtr.Zero)
-                throw new SteamException("CreateInterface ihracli degil.");
+                throw new SteamException("CreateInterface is not exported.");
             SteamDelegates.CreateInterfaceFn fn =
                 (SteamDelegates.CreateInterfaceFn)Marshal.GetDelegateForFunctionPointer(proc, typeof(SteamDelegates.CreateInterfaceFn));
 

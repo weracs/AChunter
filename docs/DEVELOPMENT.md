@@ -1,61 +1,60 @@
-# ACHunter - Geliştirici Notları
+# ACHunter - Developer Notes
 
-## Yapı
+## Layout
 
 ```
-src\Core   - Paylaşılan kütüphane (Achunter.Core.dll)
-  Apps\        AppCatalog, AppInfoShards, SteamCatalog, isim/sayı önbelleği
-  Backup\      AppProgress + BackupManager (JSON yedekler)
-  History\     HistoryStore (geri alma geçmişi)
-  Native\      kernel32 P/Invoke'ları
-  Schedule\    ScheduleStore (zamanlanmış açmalar)
+src\Core   - Shared library (Achunter.Core.dll)
+  Apps\        AppCatalog, AppInfoShards, SteamCatalog, name/count caches
+  Backup\      AppProgress + BackupManager (JSON backups)
+  History\     HistoryStore (undo history)
+  Native\      kernel32 P/Invoke declarations
+  Schedule\    ScheduleStore (scheduled unlocks)
   Schema\      GameSchema (appcache\stats\UserGameStatsSchema_*.bin)
   Settings\    AppSettings (JSON)
   Steam\       SteamConnection, StatsMap, CallbackPump, VTableProbe
   Update\      UpdateChecker (GitHub Releases)
-  Vdf\         Valve KeyValues (metin + ikili)
-src\Cli    - Konsol arayüzü (achunter-cli.exe)
-src\Gui    - WinForms arayüzü (ACHunter.exe)
-tests\     - Bağımlılıksız birim testleri (CoreTests.cs)
-tools\     - csc (Roslyn) ve yardımcı betikler
+  Vdf\         Valve KeyValues (text + binary)
+src\Cli    - Console frontend (achunter-cli.exe)
+src\Gui    - WinForms frontend (ACHunter.exe)
+tests\     - Dependency-free unit tests (CoreTests.cs)
+tools\     - csc (Roslyn) and helper scripts
 ```
 
-## Steam erişimi
+## Steam access
 
-Oyun başlatmadan başarım yönetmek için `steamclient64.dll` doğrudan yüklenir
-(`LoadLibraryEx` + `CreateInterface`).
+To manage achievements without launching a game, `steamclient64.dll` is loaded
+directly (`LoadLibraryEx` + `CreateInterface`).
 
-- `IClientEngine` → `CreateSteamPipe` → `ConnectToGlobalUser` → `GetIClientUserStats`
-  ile `IClientUserStatsMap` alınır.
-- Bu arayüzün metodları **app id parametresi** alır; süreç bir oyuna kayıtlı olmak
-  zorunda değildir.
-- Steam sürümleri vtable sıralamasını değiştirdiği için `VTableProbe` her metodu
-  stub'ın içine gömülü **isimden** bulur ve **argüman şeklinden** (AppId değeri mi
-  yoksa CGameID işaretçisi mi) imzayı doğrular.
-- Tüm çağrılar 64-bit süreç varsayar; `bool` dönüşleri C++ ABI'sine uygun olarak
-  `byte` üzerinden okunur.
+- `IClientEngine` -> `CreateSteamPipe` -> `ConnectToGlobalUser` -> `GetIClientUserStats`
+  yields `IClientUserStatsMap`.
+- Methods on that interface take an **app id argument**; the process does not need
+  to be registered as a game.
+- Steam reorders vtables between releases, so `VTableProbe` locates every method by
+  the **name embedded in its stub** and validates the **argument shape** (AppId value
+  vs. CGameID pointer).
+- All calls assume a 64-bit process; `bool` results are read as `byte` to match
+  the C++ ABI.
 
-## Şema dosyaları
+## Schema files
 
-`UserGameStatsSchema_<appid>.bin` Valve ikili KeyValues formatındadır:
+`UserGameStatsSchema_<appid>.bin` is Valve binary KeyValues:
 
-- Kök: `<appid> { stats { ... } version gamename }`
-- `stats` altındaki her grup ya başarımları (`bits` + `type = ACHIEVEMENTS`) ya da
-  tek bir istatistiği (`name`, `type = INT/FLOAT`, `display`, `min/max/default`)
-  tanımlar.
-- `GameSchema.Parse` her iki durumu da ele alır ve oyun adını `gamename`'den okur.
+- Root: `<appid> { stats { ... } version gamename }`
+- Each group under `stats` defines either achievements (`bits` + `type = ACHIEVEMENTS`)
+  or a single statistic (`name`, `type = INT/FLOAT`, `display`, `min/max/default`).
+- `GameSchema.Parse` handles both and reads the game name from `gamename`.
 
-## Derleme ve test
+## Build and test
 
 ```powershell
-.\build.ps1          # build\ACHunter.exe + achunter-cli.exe
+.\build.ps1              # build\ACHunter.exe + achunter-cli.exe
 ISCC.exe installer.iss   # dist\ACHunter-Setup-1.0.0.exe
 ```
 
-Birim testleri: `tests\CoreTests.cs` csc ile derlenip `CoreTests.exe` olarak
-çalıştırılır (15 test: VDF, yedekleme, geçmiş, zamanlama, önbellek, sürüm).
+Unit tests: compile `tests\CoreTests.cs` with csc and run `CoreTests.exe`
+(15 tests covering VDF, backups, history, scheduling, caches, versioning).
 
-## Veri dosyaları
+## Data files
 
-`%APPDATA%\ACHunter\` altında: `settings.json`, `appnames.tsv`, `counts.tsv`,
+Under `%APPDATA%\ACHunter\`: `settings.json`, `appnames.tsv`, `counts.tsv`,
 `icons\`, `backups\`, `history.json`, `schedule.json`, `crash.log`.

@@ -111,7 +111,7 @@ namespace Achunter.Core.Backup
             string json = File.ReadAllText(path, Encoding.UTF8);
             AppProgress p = _json.Deserialize<AppProgress>(json);
             if (p == null)
-                throw new InvalidDataException("Yedek dosyasi okunamadi: " + path);
+                throw new InvalidDataException("Could not read backup file: " + path);
             if (p.Achievements == null)
                 p.Achievements = new List<AchievementSnapshot>();
             if (p.Stats == null)

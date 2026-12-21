@@ -51,7 +51,7 @@ if ($LASTEXITCODE -ne 0) { throw 'CLI derlenemedi' }
 
 # --- GUI ---
 $guiSources = Get-ChildItem (Join-Path $root 'src\Gui') -Recurse -Filter *.cs | ForEach-Object { $_.FullName }
-$guiArgs = $common + @('/target:winexe', ('/out:' + (Join-Path $out 'ACHunter.exe')), ('/win32icon:' + (Join-Path $root 'assets\icon.ico'))) +
+$guiArgs = $common + @('/target:winexe', ('/out:' + (Join-Path $out 'ACHunter.exe')), ('/win32icon:' + (Join-Path $root 'assets\icon.ico')), '/define:CUSTOM_CHROME') +
     @((Ref 'System.dll'), (Ref 'System.Core.dll'), (Ref 'System.Drawing.dll'), (Ref 'System.Windows.Forms.dll'), ('/r:' + $coreDll)) + $guiSources
 & $csc @guiArgs
 if ($LASTEXITCODE -ne 0) { throw 'GUI derlenemedi' }

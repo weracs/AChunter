@@ -15,7 +15,7 @@ namespace Achunter.Gui
 
         public ScheduleDialog(int selectedCount, int lockedCount)
         {
-            Text = "Başarımları Zamanla";
+            Text = "Schedule Achievements";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -25,7 +25,7 @@ namespace Achunter.Gui
             Font = new Font("Segoe UI", 9F);
 
             Label label = new Label();
-            label.Text = "Toplam süre (dakika):";
+            label.Text = "Total duration (minutes):";
             label.AutoSize = true;
             label.Location = new Point(16, 22);
 
@@ -37,26 +37,26 @@ namespace Achunter.Gui
             _numMinutes.Width = 120;
 
             _rbSelected = new RadioButton();
-            _rbSelected.Text = "Seçili başarımlar (" + selectedCount + ")";
+            _rbSelected.Text = "Selected achievements (" + selectedCount + ")";
             _rbSelected.AutoSize = true;
             _rbSelected.Location = new Point(16, 60);
             _rbSelected.Checked = selectedCount > 0;
             _rbSelected.Enabled = selectedCount > 0;
 
             RadioButton rbAll = new RadioButton();
-            rbAll.Text = "Tüm kilitli başarımlar (" + lockedCount + ")";
+            rbAll.Text = "All locked achievements (" + lockedCount + ")";
             rbAll.AutoSize = true;
             rbAll.Location = new Point(16, 86);
             rbAll.Checked = selectedCount == 0;
 
             Button ok = new Button();
-            ok.Text = "Zamanla";
+            ok.Text = "Schedule";
             ok.DialogResult = DialogResult.OK;
             ok.Location = new Point(240, 140);
             ok.Width = 90;
 
             Button cancel = new Button();
-            cancel.Text = "İptal";
+            cancel.Text = "Cancel";
             cancel.DialogResult = DialogResult.Cancel;
             cancel.Location = new Point(336, 140);
             cancel.Width = 90;
@@ -85,7 +85,7 @@ namespace Achunter.Gui
 
         public FriendCopyDialog()
         {
-            Text = "Arkadaştan Kopyala";
+            Text = "Copy from Friend";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -95,7 +95,7 @@ namespace Achunter.Gui
             Font = new Font("Segoe UI", 9F);
 
             Label label = new Label();
-            label.Text = "Arkadaşın SteamID64'ü, profil linki veya takma adı:";
+            label.Text = "Friend's SteamID64, profile link or nickname:";
             label.AutoSize = true;
             label.Location = new Point(16, 16);
 
@@ -104,18 +104,18 @@ namespace Achunter.Gui
             input.Width = 440;
 
             Label hint = new Label();
-            hint.Text = "Örnek: 76561198000000000 veya steamcommunity.com/id/kullaniciadi";
+            hint.Text = "Example: 76561198000000000 or steamcommunity.com/id/username";
             hint.AutoSize = true;
             hint.Location = new Point(16, 74);
 
             Button ok = new Button();
-            ok.Text = "Kopyala";
+            ok.Text = "Copy";
             ok.DialogResult = DialogResult.OK;
             ok.Location = new Point(280, 105);
             ok.Width = 90;
 
             Button cancel = new Button();
-            cancel.Text = "İptal";
+            cancel.Text = "Cancel";
             cancel.DialogResult = DialogResult.Cancel;
             cancel.Location = new Point(376, 105);
             cancel.Width = 90;

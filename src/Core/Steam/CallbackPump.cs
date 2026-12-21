@@ -26,7 +26,7 @@ namespace Achunter.Core.Steam
             IntPtr getProc = conn.GetExport("Steam_BGetCallback");
             IntPtr freeProc = conn.GetExport("Steam_FreeLastCallback");
             if (getProc == IntPtr.Zero || freeProc == IntPtr.Zero)
-                throw new SteamException("Callback fonksiyonlari ihracli degil.");
+                throw new SteamException("Callback functions are not exported.");
             _get = conn.BindGetCallback(getProc);
             _free = (SteamDelegates.FreeLastCallbackFn)Marshal.GetDelegateForFunctionPointer(
                 freeProc, typeof(SteamDelegates.FreeLastCallbackFn));

@@ -41,7 +41,7 @@ namespace Achunter.Core.Apps
             {
                 xml = HttpGet(GamesXmlUrl);
                 if (string.IsNullOrEmpty(xml))
-                    throw new Exception("Steam katalogu alinamadi (appinfo shard'lari ve internet listesi yok).");
+                    throw new Exception("Steam catalog could not be loaded (no appinfo shards and no internet list).");
                 string dir = Path.GetDirectoryName(cachePath);
                 if (!string.IsNullOrEmpty(dir))
                     Directory.CreateDirectory(dir);

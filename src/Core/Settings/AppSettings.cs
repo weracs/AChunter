@@ -24,7 +24,7 @@ namespace Achunter.Core.Settings
             WindowHeight = 760;
             Maximized = false;
             MinimizeToTray = true;
-            Language = "tr";
+            Language = "en";
         }
 
         public static AppSettings Load(string path)

@@ -12,7 +12,7 @@ namespace Achunter.Gui
 
         public AboutDialog()
         {
-            Text = "Öneri / Hata Bildirimi";
+            Text = "Feedback / Bug Report";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -22,7 +22,7 @@ namespace Achunter.Gui
             Font = new Font("Segoe UI", 9F);
 
             Label message = new Label();
-            message.Text = "Öneri ve bug report için:";
+            message.Text = "For suggestions and bug reports:";
             message.AutoSize = true;
             message.Location = new Point(16, 24);
 
@@ -40,7 +40,7 @@ namespace Achunter.Gui
             };
 
             Button close = new Button();
-            close.Text = "Kapat";
+            close.Text = "Close";
             close.DialogResult = DialogResult.OK;
             close.Location = new Point(380, 96);
             close.Width = 84;

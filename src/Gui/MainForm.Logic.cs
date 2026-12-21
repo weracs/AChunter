@@ -38,13 +38,13 @@ namespace Achunter.Gui
 
             string backupDir = Path.Combine(_dataDir, "backups");
             try { _backups = new BackupManager(backupDir); }
-            catch (Exception ex) { Log("Yedek klasörü oluşturulamadı: " + ex.Message); }
+            catch (Exception ex) { Log("Backup folder could not be created: " + ex.Message); }
 
             try { _history = new HistoryStore(Path.Combine(_dataDir, "history.json")); }
-            catch (Exception ex) { Log("Geçmiş yüklenemedi: " + ex.Message); }
+            catch (Exception ex) { Log("History could not be loaded: " + ex.Message); }
 
             try { _schedule = new ScheduleStore(Path.Combine(_dataDir, "schedule.json")); }
-            catch (Exception ex) { Log("Zamanlama yüklenemedi: " + ex.Message); }
+            catch (Exception ex) { Log("Schedule could not be loaded: " + ex.Message); }
 
             _scheduleTimer = new System.Windows.Forms.Timer();
             _scheduleTimer.Interval = 20000;
@@ -55,7 +55,7 @@ namespace Achunter.Gui
             SetupTray();
 
             if (string.IsNullOrEmpty(_steamPath))
-                Log("Steam kurulumu bulunamadı.");
+                Log("Steam installation not found.");
 
             TryConnect();
 
@@ -66,7 +66,7 @@ namespace Achunter.Gui
             }
             catch (Exception ex)
             {
-                Log("Kütüphane yüklenemedi: " + ex.Message);
+                Log("Library yüklenemedi: " + ex.Message);
             }
             finally
             {
@@ -90,16 +90,6 @@ namespace Achunter.Gui
 
             UpdateUndoButton();
             RefreshBackups();
-
-            Localizer.Capture(this);
-            if (_settings.Language == "en")
-                Localizer.Apply(this, true);
-        }
-
-        private void SetLanguage(string language)
-        {
-            _settings.Language = language;
-            Localizer.Apply(this, language == "en");
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -160,7 +150,7 @@ namespace Achunter.Gui
             _tray.Text = "ACHunter";
             ContextMenuStrip menu = new ContextMenuStrip();
             menu.Items.Add("Goster", null, delegate { RestoreFromTray(); });
-            menu.Items.Add("Çıkış", null, delegate { Close(); });
+            menu.Items.Add("Exit", null, delegate { Close(); });
             _tray.ContextMenuStrip = menu;
             _tray.DoubleClick += delegate { RestoreFromTray(); };
             _tray.Visible = true;
@@ -215,7 +205,7 @@ namespace Achunter.Gui
             {
                 _steam = SteamConnection.Connect(_steamPath);
                 _pump = _steam.CreateCallbackPump();
-                SetSteamStatus(true, "Steam: bağlı");
+                SetSteamStatus(true, "Steam: connected");
                 return true;
             }
             catch (Exception ex)
@@ -226,8 +216,8 @@ namespace Achunter.Gui
                     _steam = null;
                 }
                 _pump = null;
-                SetSteamStatus(false, "Steam: bağlı değil");
-                Log("Steam bağlantısı kurulamadı: " + ex.Message);
+                SetSteamStatus(false, "Steam: not connected");
+                Log("Steam connection failed: " + ex.Message);
                 return false;
             }
         }
@@ -306,6 +296,7 @@ namespace Achunter.Gui
             SortGames();
             RefreshGameList();
             _lblInfo.Text = _games.Count + " uygulama";
+            UpdateDashboard();
 
             if (_steam != null && !_namesFetching)
             {
@@ -364,7 +355,7 @@ namespace Achunter.Gui
             }
             _names.Save();
             _lstGames.Refresh();
-            Log(fetched + " uygulama adı Steam'den alındı.");
+            Log(fetched + " app names fetched from Steam.");
         }
 
         private void RefreshGameList()
@@ -507,22 +498,23 @@ namespace Achunter.Gui
             _current = game;
             _iconGeneration++;
             _lblGameTitle.Text = game.DisplayName;
-            _lblGameSub.Text = "AppID " + game.AppId;
+            _lblGameSub.Text = "Loading...";
+            Application.DoEvents();
 
             _schema = null;
             try { _schema = GameSchema.Load(_steamPath, game.AppId, _language); }
-            catch (Exception ex) { Log("Şema okunamadı: " + ex.Message); }
+            catch (Exception ex) { Log("Schema could not be read: " + ex.Message); }
 
             UseWaitCursor = true;
             try
             {
-                bool loaded = _steam.LoadApp(game.AppId, 3000);
+                bool loaded = _steam.LoadApp(game.AppId, 1500);
                 LoadGameAchievements(loaded);
                 LoadStatsForCurrent();
             }
             catch (Exception ex)
             {
-                Log("Oyun açılamadı: " + ex.Message);
+                Log("Game could not be opened: " + ex.Message);
             }
             finally
             {
@@ -592,6 +584,7 @@ namespace Achunter.Gui
             LoadRarity(appId);
             RebuildAchievementGrid();
             UpdateGameCounts(appId, (uint)_achList.Count, CountAchieved());
+            _lblGameSub.Text = "AppID " + appId + "  -  " + CountAchieved() + "/" + _achList.Count + " achievements unlocked";
         }
 
         private void LoadRarity(uint appId)
@@ -813,7 +806,7 @@ namespace Achunter.Gui
             }
             RebuildAchievementGrid();
             UpdateGameCounts(_current.AppId, (uint)_achList.Count, CountAchieved());
-            _lblGameSub.Text = "AppID " + _current.AppId + "  -  " + CountAchieved() + "/" + _achList.Count + " başarım açık";
+            _lblGameSub.Text = "AppID " + _current.AppId + "  -  " + CountAchieved() + "/" + _achList.Count + " achievements unlocked";
         }
 
         private void SetAllChecked(bool value)
@@ -852,7 +845,7 @@ namespace Achunter.Gui
                 "ACHunter", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
-            RecordHistory((achieved ? "Başarım açıldı" : "Başarım kapatıldı") + " (" + names.Count + ")", names, false);
+            RecordHistory((achieved ? "Achievements unlocked" : "Achievements locked") + " (" + names.Count + ")", names, false);
 
             UseWaitCursor = true;
             int changed = 0;
@@ -919,7 +912,7 @@ namespace Achunter.Gui
         {
             if (_current == null || _steam == null)
                 return;
-            RecordHistory("İstatistik guncellendi", null, true);
+            RecordHistory("Statistics updated", null, true);
             UseWaitCursor = true;
             int applied = 0;
             try
@@ -952,7 +945,7 @@ namespace Achunter.Gui
                 bool stored = _steam.Stats.StoreStats(_current.AppId);
                 if (_pump != null)
                     _pump.PumpFor(300);
-                Log(applied + " istatistik uygulandı, kayit: " + stored);
+                Log(applied + " stats applied, stored: " + stored);
             }
             finally
             {
@@ -1003,7 +996,7 @@ namespace Achunter.Gui
             _prgBatch.Maximum = ids.Count;
             _prgBatch.Value = 0;
             _txtBatchLog.Clear();
-            BatchLog("Başladı: " + ids.Count + " uygulama - " + _cboBatchOp.SelectedItem);
+            BatchLog("Started: " + ids.Count + " uygulama - " + _cboBatchOp.SelectedItem);
 
             try
             {
@@ -1019,6 +1012,15 @@ namespace Achunter.Gui
                 SetBatchMode(false);
                 _btnBatchStart.Enabled = true;
                 _btnBatchStop.Enabled = false;
+                try
+                {
+                    if (_tray != null)
+                        _tray.ShowBalloonTip(3000, "ACHunter",
+                            _batchStop ? "Batch stopped." : "Batch completed.",
+                            ToolTipIcon.Info);
+                    System.Media.SystemSounds.Asterisk.Play();
+                }
+                catch { }
                 _counts.Save();
                 BatchLog(_batchStop ? "Durduruldu." : "Tamamlandi.");
                 _lblBatchStatus.Text = _batchStop ? "Durduruldu." : "Tamamlandi.";
@@ -1291,7 +1293,7 @@ namespace Achunter.Gui
             try
             {
                 string path = _backups.Save(CaptureProgress());
-                Log("Yedek alındı: " + path);
+                Log("Backup created: " + path);
                 RefreshBackups();
             }
             catch (Exception ex)
@@ -1305,7 +1307,7 @@ namespace Achunter.Gui
             BackupEntry entry = _lstBackups.SelectedItem as BackupEntry;
             if (entry == null)
             {
-                Log("Önce bir yedek seçin.");
+                Log("Select a backup first.");
                 return;
             }
             try { ApplyProgress(_backups.Load(entry.Path)); }
@@ -1330,7 +1332,7 @@ namespace Achunter.Gui
                     _backups.SaveTo(CaptureProgress(), dlg.FileName);
                     Log("Disari aktarildi: " + dlg.FileName);
                 }
-                catch (Exception ex) { Log("Dışarı aktarma hatası: " + ex.Message); }
+                catch (Exception ex) { Log("Export error: " + ex.Message); }
             }
         }
 
@@ -1344,7 +1346,7 @@ namespace Achunter.Gui
                 if (dlg.ShowDialog(this) != DialogResult.OK)
                     return;
                 try { ApplyProgress(_backups.Load(dlg.FileName)); }
-                catch (Exception ex) { Log("İçe aktarma hatası: " + ex.Message); }
+                catch (Exception ex) { Log("Import error: " + ex.Message); }
             }
         }
 
@@ -1370,7 +1372,7 @@ namespace Achunter.Gui
             if (_backups == null)
                 return;
             try { Process.Start("explorer.exe", "\"" + _backups.BackupDirectory + "\""); }
-            catch (Exception ex) { Log("Klasör açılamadı: " + ex.Message); }
+            catch (Exception ex) { Log("Folder could not be opened: " + ex.Message); }
         }
 
         private void RefreshBackups()
@@ -1425,7 +1427,7 @@ namespace Achunter.Gui
         {
             if (_current == null || _steam == null)
             {
-                Log("Önce bir oyun açın.");
+                Log("Open a game first.");
                 return;
             }
             if (p.AppId != _current.AppId &&
@@ -1471,7 +1473,7 @@ namespace Achunter.Gui
                 bool stored = _steam.Stats.StoreStats(_current.AppId);
                 if (_pump != null)
                     _pump.PumpFor(300);
-                Log("Yedek uygulandı: " + achCount + " basarim, " + statCount + " istatistik, kayit: " + stored);
+                Log("Backup applied: " + achCount + " basarim, " + statCount + " istatistik, kayit: " + stored);
             }
             finally
             {
@@ -1571,7 +1573,7 @@ namespace Achunter.Gui
                 if (_pump != null)
                     _pump.PumpFor(300);
                 _history.Remove(entry);
-                Log("Geri alındı: " + entry.Action);
+                Log("Undone: " + entry.Action);
             }
             finally
             {
@@ -1597,7 +1599,7 @@ namespace Achunter.Gui
         {
             if (_current == null || _steam == null || _schedule == null)
             {
-                Log("Önce bir oyun açın.");
+                Log("Open a game first.");
                 return;
             }
 
@@ -1615,7 +1617,7 @@ namespace Achunter.Gui
             }
             if (selected.Count == 0 && locked == 0)
             {
-                Log("Zamanlanacak başarım yok.");
+                Log("No achievements to schedule.");
                 return;
             }
 
@@ -1658,7 +1660,7 @@ namespace Achunter.Gui
                 }
                 _schedule.AddRange(items);
                 RefreshScheduledList();
-                Log(items.Count + " başarım zamanlandı (" + dialog.TotalMinutes + " dakika icinde). Uygulama acik oldugu surece calisir.");
+                Log(items.Count + " achievements scheduled (" + dialog.TotalMinutes + " dakika icinde). Uygulama acik oldugu surece calisir.");
             }
         }
 
@@ -1693,7 +1695,7 @@ namespace Achunter.Gui
                 {
                     if (_pump != null)
                         _pump.PumpFor(200);
-                    Log(applied + " zamanlanmış başarım açıldı.");
+                    Log(applied + " scheduled achievement(s) unlocked.");
                     RefreshScheduledList();
                     if (_current != null)
                         RefreshAchievementStates();
@@ -1721,12 +1723,12 @@ namespace Achunter.Gui
             ScheduledItem item = _lstScheduled.SelectedItem as ScheduledItem;
             if (item == null || _schedule == null)
             {
-                Log("Önce zamanlanmış bir işlem seçin.");
+                Log("Select a scheduled item first.");
                 return;
             }
             _schedule.Remove(item);
             RefreshScheduledList();
-            Log("Zamanlanmış işlem iptal edildi: " + item);
+            Log("Scheduled item cancelled: " + item);
         }
 
         // =====================================================================
@@ -1737,7 +1739,7 @@ namespace Achunter.Gui
         {
             if (_current == null || _steam == null)
             {
-                Log("Önce bir oyun açın.");
+                Log("Open a game first.");
                 return;
             }
             using (FriendCopyDialog dialog = new FriendCopyDialog())
@@ -1772,7 +1774,7 @@ namespace Achunter.Gui
                 ulong call = _steam.Stats.RequestUserStats(steamId, _current.AppId);
                 if (call == 0)
                 {
-                    Log("Arkadaş istatistikleri istenemedi.");
+                    Log("Could not request friend statistics.");
                     return;
                 }
 
@@ -1912,7 +1914,7 @@ namespace Achunter.Gui
             ApplyTheme(theme);
             ApplyTitleBarTheme();
             if (_steam != null)
-                SetSteamStatus(true, "Steam: bağlı");
+                SetSteamStatus(true, "Steam: connected");
         }
 
         private void ApplyTheme(Theme theme)
@@ -1945,6 +1947,77 @@ namespace Achunter.Gui
             RefreshGameList();
         }
 
+        private Panel BuildDashboardPage()
+        {
+            Panel page = new Panel();
+            TableLayoutPanel layout = new TableLayoutPanel();
+            layout.Dock = DockStyle.Fill;
+            layout.ColumnCount = 2;
+            layout.RowCount = 2;
+            layout.Padding = new Padding(0, 8, 0, 0);
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+            page.Controls.Add(layout);
+
+            _lblDashGames = AddDashCard(layout, "Library", 0, 0);
+            _lblDashInstalled = AddDashCard(layout, "Kurulu oyunlar", 1, 0);
+            _lblDashSchema = AddDashCard(layout, "With schema", 0, 1);
+            _lblDashAch = AddDashCard(layout, "Achievements unlocked", 1, 1);
+            return page;
+        }
+
+        private Label AddDashCard(TableLayoutPanel layout, string title, int column, int row)
+        {
+            Panel card = new Panel();
+            card.Tag = "card";
+            card.Dock = DockStyle.Fill;
+            card.Margin = new Padding(column == 0 ? 0 : 8, 0, column == 0 ? 8 : 0, 8);
+            Label header = new Label();
+            header.Text = title;
+            header.AutoSize = true;
+            header.Location = new Point(16, 14);
+            header.ForeColor = _theme.TextMuted;
+            Label value = new Label();
+            value.Text = "-";
+            value.AutoSize = true;
+            value.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
+            value.Location = new Point(14, 40);
+            card.Controls.Add(header);
+            card.Controls.Add(value);
+            layout.Controls.Add(card, column, row);
+            return value;
+        }
+
+        private void UpdateDashboard()
+        {
+            if (_lblDashGames == null)
+                return;
+            int installed = 0;
+            int schema = 0;
+            int counted = 0;
+            uint total = 0;
+            uint unlocked = 0;
+            foreach (GameEntry g in _games)
+            {
+                if (g.Installed)
+                    installed++;
+                if (g.HasSchema)
+                    schema++;
+                if (g.HasCounts)
+                {
+                    counted++;
+                    total += g.AchTotal;
+                    unlocked += g.AchUnlocked;
+                }
+            }
+            _lblDashGames.Text = _games.Count.ToString();
+            _lblDashInstalled.Text = installed.ToString();
+            _lblDashSchema.Text = schema.ToString();
+            _lblDashAch.Text = unlocked + " / " + total;
+        }
+
         private void Log(string message)
         {
             if (_txtLog == null)
@@ -1967,29 +2040,29 @@ namespace Achunter.Gui
                 UpdateInfo info = UpdateChecker.Check();
                 if (info == null)
                 {
-                    MessageBox.Show(this, "Güncelleme bilgisi alınamadı.", "ACHunter",
+                    MessageBox.Show(this, "Could not get update information.", "ACHunter",
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 if (UpdateChecker.IsNewer(info.LatestVersion))
                 {
                     if (MessageBox.Show(this,
-                        "Yeni sürüm var: " + info.LatestVersion + "\nİndirme sayfası açılsın mı?",
+                        "New version available: " + info.LatestVersion + "\nOpen the download page?",
                         "ACHunter", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes &&
                         !string.IsNullOrEmpty(info.DownloadUrl))
                         Process.Start(info.DownloadUrl);
                 }
                 else
                 {
-                    MessageBox.Show(this, "Uygulama güncel (sürüm " + UpdateChecker.CurrentVersion + ").",
+                    MessageBox.Show(this, "The app is up to date (version " + UpdateChecker.CurrentVersion + ").",
                         "ACHunter", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
             catch (Exception ex)
             {
                 MessageBox.Show(this,
-                    "Güncelleme kontrol edilemedi:\n" + ex.Message +
-                    "\n\nNot: Depo henüz yayınlanmadıysa bu hata normaldir.",
+                    "Update check failed:\n" + ex.Message +
+                    "\n\nNote: this error is expected if the repository is not published yet.",
                     "ACHunter", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
@@ -2010,7 +2083,7 @@ namespace Achunter.Gui
             catch (Exception ex)
             {
                 UseWaitCursor = false;
-                MessageBox.Show(this, "Güncelleme kontrol edilemedi:\n" + ex.Message, "ACHunter",
+                MessageBox.Show(this, "Update check failed:\n" + ex.Message, "ACHunter",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -2018,30 +2091,27 @@ namespace Achunter.Gui
 
             if (info == null)
             {
-                MessageBox.Show(this, "Güncelleme bilgisi alınamadı.", "ACHunter",
+                MessageBox.Show(this, "Could not get update information.", "ACHunter",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             if (!UpdateChecker.IsNewer(info.LatestVersion))
             {
-                MessageBox.Show(this, "Uygulama güncel (sürüm " + UpdateChecker.CurrentVersion + ").", "ACHunter",
+                MessageBox.Show(this, "The app is up to date (version " + UpdateChecker.CurrentVersion + ").", "ACHunter",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
             if (string.IsNullOrEmpty(info.AssetUrl))
             {
-                if (MessageBox.Show(this, "Yeni sürüm var: " + info.LatestVersion + "\nİndirme sayfası açılsın mı?",
+                if (MessageBox.Show(this, "New version available: " + info.LatestVersion + "\nOpen the download page?",
                     "ACHunter", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes &&
                     !string.IsNullOrEmpty(info.DownloadUrl))
                     Process.Start(info.DownloadUrl);
                 return;
             }
 
-            if (MessageBox.Show(this, "Yeni sürüm var: " + info.LatestVersion + "\nŞimdi indirilip kurulsun mu?",
-                "ACHunter", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
-                return;
-
+            // Onay sormadan indir ve kur
             UseWaitCursor = true;
             try
             {
@@ -2062,7 +2132,7 @@ namespace Achunter.Gui
             catch (Exception ex)
             {
                 UseWaitCursor = false;
-                MessageBox.Show(this, "Güncelleme indirilemedi:\n" + ex.Message, "ACHunter",
+                MessageBox.Show(this, "Update could not be downloaded:\n" + ex.Message, "ACHunter",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
@@ -2081,7 +2151,7 @@ namespace Achunter.Gui
                 "ACHunter - hafif Steam basarim yoneticisi\n\n" +
                 "SamRewritten'den (GPL-3.0, PaulCombal ve katkida bulunanlar) ilham almistir.\n" +
                 "steamclient64.dll uzerinden calisan Steam istemcisine baglanir; oyun baslatmaz.",
-                "Hakkında", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                "About", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 }

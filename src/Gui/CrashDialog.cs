@@ -12,7 +12,7 @@ namespace Achunter.Gui
 
         public CrashDialog(Exception ex, string logPath)
         {
-            Text = "ACHunter - Beklenmeyen Hata";
+            Text = "ACHunter - Unexpected Error";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -25,7 +25,7 @@ namespace Achunter.Gui
                              "\n\nAyrinti dosyasi: " + logPath;
 
             Label title = new Label();
-            title.Text = "Beklenmeyen bir hata olustu.";
+            title.Text = "An unexpected error occurred.";
             title.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
             title.AutoSize = true;
             title.Location = new Point(16, 16);
@@ -45,7 +45,7 @@ namespace Achunter.Gui
             box.Text = details;
 
             Button copy = new Button();
-            copy.Text = "Panoya Kopyala";
+            copy.Text = "Copy to clipboard";
             copy.Location = new Point(16, 272);
             copy.Width = 130;
             copy.Click += delegate
@@ -53,13 +53,13 @@ namespace Achunter.Gui
                 try
                 {
                     Clipboard.SetText(details);
-                    copy.Text = "Kopyalandi";
+                    copy.Text = "Copied";
                 }
                 catch { }
             };
 
             Button issue = new Button();
-            issue.Text = "GitHub'da Bildir";
+            issue.Text = "Report on GitHub";
             issue.Location = new Point(154, 272);
             issue.Width = 140;
             issue.Click += delegate
@@ -73,7 +73,7 @@ namespace Achunter.Gui
             };
 
             Button close = new Button();
-            close.Text = "Kapat";
+            close.Text = "Close";
             close.DialogResult = DialogResult.OK;
             close.Location = new Point(484, 272);
             close.Width = 80;
