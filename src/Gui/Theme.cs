@@ -155,6 +155,12 @@ namespace Achunter.Gui
                 b.BackColor = primary ? Accent : Surface;
                 b.ForeColor = primary ? AccentText : Text;
                 b.UseVisualStyleBackColor = false;
+                if ((b.Tag as string) != "caption")
+                {
+                    b.Cursor = Cursors.Hand;
+                    b.MinimumSize = new Size(0, 28);
+                    b.Padding = new Padding(8, 2, 8, 2);
+                }
             }
             else if (c is Label || c is CheckBox || c is RadioButton)
             {

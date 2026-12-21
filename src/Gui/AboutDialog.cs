@@ -24,7 +24,7 @@ namespace Achunter.Gui
             Label message = new Label();
             message.Text = "For suggestions and bug reports:";
             message.AutoSize = true;
-            message.Location = new Point(16, 24);
+            message.Location = new Point(16, 16);
 
             LinkLabel link = new LinkLabel();
             link.Text = "scarew";
@@ -32,7 +32,7 @@ namespace Achunter.Gui
             link.LinkColor = Color.FromArgb(102, 192, 244);
             link.ActiveLinkColor = Color.White;
             link.VisitedLinkColor = Color.FromArgb(102, 192, 244);
-            link.Location = new Point(160, 24);
+            link.Location = new Point(16, 44);
             link.LinkClicked += delegate
             {
                 try { Process.Start(DiscordUrl); }

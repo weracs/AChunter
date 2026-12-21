@@ -60,7 +60,7 @@ namespace Achunter.Gui
         }
 
         // --- yazi tipleri ---
-        private readonly Font _fontBase = new Font("Segoe UI", 9F);
+        private readonly Font _fontBase = new Font("Segoe UI Variable Text", 9F);
         private readonly Font _fontSmall = new Font("Segoe UI", 8F);
         private readonly Font _fontBold = new Font("Segoe UI", 9F, FontStyle.Bold);
         private readonly Font _fontList = new Font("Segoe UI", 10F);
@@ -288,6 +288,7 @@ namespace Achunter.Gui
             b.BackColor = _theme.Surface;
             b.ForeColor = _theme.Text;
             b.TabStop = false;
+            b.Tag = "caption";
             return b;
         }
 
@@ -463,6 +464,13 @@ namespace Achunter.Gui
             _lstGames.SelectionMode = SelectionMode.MultiExtended;
             _lstGames.DrawMode = DrawMode.OwnerDrawFixed;
             _lstGames.ItemHeight = 40;
+            try
+            {
+                typeof(Control).GetProperty("DoubleBuffered",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                    .SetValue(_lstGames, true, null);
+            }
+            catch { }
             _lstGames.DrawItem += DrawGameItem;
             _lstGames.SelectedIndexChanged += delegate { OnGameSelected(); };
             side.Controls.Add(_lstGames, 0, 3);
@@ -994,6 +1002,13 @@ namespace Achunter.Gui
             g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
             g.Margin = new Padding(0);
             g.EditMode = DataGridViewEditMode.EditOnEnter;
+            try
+            {
+                typeof(DataGridView).GetProperty("DoubleBuffered",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                    .SetValue(g, true, null);
+            }
+            catch { }
         }
 
         private static DataGridViewTextBoxColumn GridColumn(string header, string name, int width, bool readOnly)

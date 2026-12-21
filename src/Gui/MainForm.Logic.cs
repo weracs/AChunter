@@ -295,7 +295,7 @@ namespace Achunter.Gui
 
             SortGames();
             RefreshGameList();
-            _lblInfo.Text = _games.Count + " uygulama";
+            _lblInfo.Text = _games.Count + " apps";
             UpdateDashboard();
 
             if (_steam != null && !_namesFetching)
@@ -506,6 +506,7 @@ namespace Achunter.Gui
             catch (Exception ex) { Log("Schema could not be read: " + ex.Message); }
 
             UseWaitCursor = true;
+            _dgvAch.Enabled = false;
             try
             {
                 bool loaded = _steam.LoadApp(game.AppId, 800);
@@ -519,6 +520,7 @@ namespace Achunter.Gui
             finally
             {
                 UseWaitCursor = false;
+                _dgvAch.Enabled = true;
             }
             UpdateUndoButton();
             if (_chkIdle.Checked)

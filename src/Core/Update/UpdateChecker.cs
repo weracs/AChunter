@@ -19,7 +19,24 @@ namespace Achunter.Core.Update
     /// <summary>GitHub Releases uzerinden yeni surum kontrolu.</summary>
     public static class UpdateChecker
     {
-        public const string CurrentVersion = "1.0.2";
+        /// <summary>Calisan exe'nin gercek surumu (AssemblyVersion).</summary>
+        public static string CurrentVersion
+        {
+            get
+            {
+                try
+                {
+                    System.Reflection.Assembly entry = System.Reflection.Assembly.GetEntryAssembly();
+                    if (entry == null)
+                        return "0.0.0";
+                    return entry.GetName().Version.ToString(3);
+                }
+                catch
+                {
+                    return "0.0.0";
+                }
+            }
+        }
         public const string Repository = "weracs/ACHunter";
 
         public static UpdateInfo Check()
