@@ -508,7 +508,7 @@ namespace Achunter.Gui
             UseWaitCursor = true;
             try
             {
-                bool loaded = _steam.LoadApp(game.AppId, 1500);
+                bool loaded = _steam.LoadApp(game.AppId, 800);
                 LoadGameAchievements(loaded);
                 LoadStatsForCurrent();
             }
@@ -591,9 +591,7 @@ namespace Achunter.Gui
         {
             try
             {
-                ulong call = _steam.Stats.RequestGlobalAchievementPercentages(appId);
-                if (call != 0 && _pump != null)
-                    _pump.WaitForGlobalAchievementPercentages(appId, call, 600);
+                _steam.Stats.RequestGlobalAchievementPercentages(appId);
             }
             catch { }
 
@@ -1091,7 +1089,7 @@ namespace Achunter.Gui
 
         private void RunBatch(List<uint> ids, int opIndex, int delayMs)
         {
-            const int chunkSize = 8;
+            const int chunkSize = 16;
             int processed = 0;
             int changedTotal = 0;
             int gamesTouched = 0;
@@ -1109,7 +1107,16 @@ namespace Achunter.Gui
                         pending.Add(id);
                 }
 
-                HashSet<uint> answered = WaitForStats(pending, 3000);
+                HashSet<uint> answered = WaitForStats(pending, 1000);
+                if (answered.Count < pending.Count)
+                {
+                    // Yanit vermeyenlere kisa bir ek sans: hizli ama kayipsiz
+                    HashSet<uint> retry = new HashSet<uint>(pending);
+                    retry.ExceptWith(answered);
+                    foreach (uint id in retry)
+                        _steam.Stats.RequestCurrentStats(id);
+                    answered.UnionWith(WaitForStats(retry, 700));
+                }
 
                 foreach (uint id in chunk)
                 {
