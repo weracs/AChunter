@@ -30,6 +30,10 @@ namespace Achunter.Gui
             { "Öneri / Hata Bildirimi", "Feedback / Bug Report" },
             { "Turkce", "Turkish" },
             { "English", "English" },
+            { "Bir oyun seçin", "Select a game" },
+            { "Hazır.", "Ready." },
+            { "İstatistik değerlerini düzenleyebilirsiniz. Bazı istatistikler oyun tarafından sınırlandırılır.", "You can edit statistic values. Some statistics are limited by the game." },
+            { "Uyarı: Bu işlem çok sayıda oyunda başarım/istatistik değiştirir ve Steam'e yazar. Önce bir deneme listesiyle test edin.", "Warning: This operation changes achievements/stats in many games and writes to Steam. Test with a trial list first." },
 
             // kenar cubugu
             { "KÜTÜPHANE", "LIBRARY" },
@@ -107,6 +111,7 @@ namespace Achunter.Gui
         };
 
         private static readonly Dictionary<Control, string> Originals = new Dictionary<Control, string>();
+        private static readonly Dictionary<ComboBox, string[]> ComboOriginals = new Dictionary<ComboBox, string[]>();
         private static readonly Dictionary<ToolStripItem, string> MenuOriginals = new Dictionary<ToolStripItem, string>();
         private static bool _captured;
 
@@ -122,6 +127,14 @@ namespace Achunter.Gui
         {
             if (!string.IsNullOrEmpty(c.Text))
                 Originals[c] = c.Text;
+            ComboBox combo = c as ComboBox;
+            if (combo != null && combo.Items.Count > 0)
+            {
+                string[] items = new string[combo.Items.Count];
+                for (int i = 0; i < combo.Items.Count; i++)
+                    items[i] = Convert.ToString(combo.Items[i]);
+                ComboOriginals[combo] = items;
+            }
             MenuStrip menu = c as MenuStrip;
             if (menu != null)
                 CaptureMenu(menu.Items);
@@ -156,6 +169,22 @@ namespace Achunter.Gui
                 // yalnizca hala statik metin tasiyan kontrolleri degistir
                 if (current == original || current == translated)
                     c.Text = english ? translated : original;
+            }
+
+            ComboBox combo = c as ComboBox;
+            if (combo != null)
+            {
+                string[] items;
+                if (ComboOriginals.TryGetValue(combo, out items) && combo.Items.Count == items.Length)
+                {
+                    int selected = combo.SelectedIndex;
+                    combo.BeginUpdate();
+                    combo.Items.Clear();
+                    foreach (string item in items)
+                        combo.Items.Add(english ? Translate(item) : item);
+                    combo.SelectedIndex = selected;
+                    combo.EndUpdate();
+                }
             }
 
             DataGridView grid = c as DataGridView;

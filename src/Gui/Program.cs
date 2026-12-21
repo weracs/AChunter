@@ -52,11 +52,10 @@ namespace Achunter.Gui
 
             try
             {
-                MessageBox.Show(
-                    "ACHunter beklenmeyen bir hatayla karsilasti:\n\n" +
-                    (ex == null ? "bilinmeyen hata" : ex.Message) +
-                    "\n\nAyrinti: %APPDATA%\\ACHunter\\crash.log",
-                    "ACHunter", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                string logPath = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ACHunter", "crash.log");
+                using (CrashDialog dialog = new CrashDialog(ex, logPath))
+                    dialog.ShowDialog();
             }
             catch { }
         }

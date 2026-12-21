@@ -1998,6 +1998,75 @@ namespace Achunter.Gui
             }
         }
 
+        /// <summary>Yeni surumu indirip kurulumu baslatir (GitHub Releases varliklari).</summary>
+        private void CheckForUpdatesAuto()
+        {
+            UpdateInfo info;
+            UseWaitCursor = true;
+            try
+            {
+                info = UpdateChecker.Check();
+            }
+            catch (Exception ex)
+            {
+                UseWaitCursor = false;
+                MessageBox.Show(this, "Güncelleme kontrol edilemedi:\n" + ex.Message, "ACHunter",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            UseWaitCursor = false;
+
+            if (info == null)
+            {
+                MessageBox.Show(this, "Güncelleme bilgisi alınamadı.", "ACHunter",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (!UpdateChecker.IsNewer(info.LatestVersion))
+            {
+                MessageBox.Show(this, "Uygulama güncel (sürüm " + UpdateChecker.CurrentVersion + ").", "ACHunter",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            if (string.IsNullOrEmpty(info.AssetUrl))
+            {
+                if (MessageBox.Show(this, "Yeni sürüm var: " + info.LatestVersion + "\nİndirme sayfası açılsın mı?",
+                    "ACHunter", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes &&
+                    !string.IsNullOrEmpty(info.DownloadUrl))
+                    Process.Start(info.DownloadUrl);
+                return;
+            }
+
+            if (MessageBox.Show(this, "Yeni sürüm var: " + info.LatestVersion + "\nŞimdi indirilip kurulsun mu?",
+                "ACHunter", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            UseWaitCursor = true;
+            try
+            {
+                string path = Path.Combine(Path.GetTempPath(),
+                    string.IsNullOrEmpty(info.AssetName) ? "ACHunter-Update.exe" : info.AssetName);
+                System.Net.HttpWebRequest request = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(info.AssetUrl);
+                request.UserAgent = "ACHunter/" + UpdateChecker.CurrentVersion;
+                request.Timeout = 60000;
+                request.ReadWriteTimeout = 60000;
+                using (System.Net.HttpWebResponse response = (System.Net.HttpWebResponse)request.GetResponse())
+                using (Stream input = response.GetResponseStream())
+                using (FileStream output = File.Create(path))
+                    input.CopyTo(output);
+                UseWaitCursor = false;
+                Process.Start(path);
+                Close();
+            }
+            catch (Exception ex)
+            {
+                UseWaitCursor = false;
+                MessageBox.Show(this, "Güncelleme indirilemedi:\n" + ex.Message, "ACHunter",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
         private void ShowFeedbackDialog()
         {
             using (AboutDialog dialog = new AboutDialog())

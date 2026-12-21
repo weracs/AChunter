@@ -73,6 +73,7 @@ namespace Achunter.Gui
         private Button _btnFilterSchema;
         private ListBox _lstGames;
         private Label _lblLibraryCount;
+        private System.Windows.Forms.Timer _searchTimer;
 
         // --- ust baslik ---
         private Label _lblGameTitle;
@@ -235,7 +236,7 @@ namespace Achunter.Gui
             menu.Items.Add(viewMenu);
 
             ToolStripMenuItem helpMenu = new ToolStripMenuItem("Yardım");
-            helpMenu.DropDownItems.Add(new ToolStripMenuItem("Güncelleme Kontrol Et", null, delegate { CheckForUpdates(); }));
+            helpMenu.DropDownItems.Add(new ToolStripMenuItem("Güncelleme Kontrol Et", null, delegate { CheckForUpdatesAuto(); }));
             helpMenu.DropDownItems.Add(new ToolStripMenuItem("Hakkında", null, delegate { ShowAbout(); }));
             helpMenu.DropDownItems.Add(new ToolStripMenuItem("Öneri / Hata Bildirimi", null, delegate { ShowFeedbackDialog(); }));
             menu.Items.Add(helpMenu);
@@ -279,7 +280,11 @@ namespace Achunter.Gui
             _txtSearch.Dock = DockStyle.Top;
             _txtSearch.Font = new Font("Segoe UI", 10F);
             _txtSearch.Margin = new Padding(0, 8, 0, 8);
-            _txtSearch.TextChanged += delegate { RefreshGameList(); };
+            // 30 bin oyunluk listede her tus vurusunda filtrelemek yerine 250 ms bekle
+            _searchTimer = new System.Windows.Forms.Timer();
+            _searchTimer.Interval = 250;
+            _searchTimer.Tick += delegate { _searchTimer.Stop(); RefreshGameList(); };
+            _txtSearch.TextChanged += delegate { _searchTimer.Stop(); _searchTimer.Start(); };
             side.Controls.Add(_txtSearch, 0, 1);
 
             FlowLayoutPanel filters = new FlowLayoutPanel();

@@ -12,6 +12,8 @@ namespace Achunter.Core.Update
         public string LatestVersion { get; set; }
         public string DownloadUrl { get; set; }
         public string ReleaseName { get; set; }
+        public string AssetUrl { get; set; }
+        public string AssetName { get; set; }
     }
 
     /// <summary>GitHub Releases uzerinden yeni surum kontrolu.</summary>
@@ -37,6 +39,7 @@ namespace Achunter.Core.Update
                     new JavaScriptSerializer().DeserializeObject(json) as Dictionary<string, object>;
                 if (map == null)
                     return null;
+
                 UpdateInfo info = new UpdateInfo();
                 object value;
                 if (map.TryGetValue("tag_name", out value))
@@ -45,6 +48,35 @@ namespace Achunter.Core.Update
                     info.DownloadUrl = Convert.ToString(value);
                 if (map.TryGetValue("name", out value))
                     info.ReleaseName = Convert.ToString(value);
+
+                object assetsValue;
+                if (map.TryGetValue("assets", out assetsValue))
+                {
+                    object[] assets = assetsValue as object[];
+                    if (assets != null)
+                    {
+                        foreach (object asset in assets)
+                        {
+                            Dictionary<string, object> entry = asset as Dictionary<string, object>;
+                            if (entry == null)
+                                continue;
+                            string name = entry.ContainsKey("name") ? Convert.ToString(entry["name"]) : null;
+                            string assetUrl = entry.ContainsKey("browser_download_url")
+                                ? Convert.ToString(entry["browser_download_url"])
+                                : null;
+                            if (string.IsNullOrEmpty(assetUrl))
+                                continue;
+                            bool isExe = name != null && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+                            if (info.AssetUrl == null || isExe)
+                            {
+                                info.AssetName = name;
+                                info.AssetUrl = assetUrl;
+                                if (isExe)
+                                    break;
+                            }
+                        }
+                    }
+                }
                 return info;
             }
         }

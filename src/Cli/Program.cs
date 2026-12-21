@@ -46,6 +46,8 @@ namespace Achunter.Cli
                         return CmdName(ParseAppId(args, 1));
                     case "catalog":
                         return CmdCatalog();
+                    case "json":
+                        return CmdJson(args.Length > 1 ? args[1] : "games");
                     case "catalogfull":
                         return CmdCatalogFull(args.Length > 1 ? int.Parse(args[1]) : 3);
                     case "idle":
@@ -278,6 +280,59 @@ namespace Achunter.Cli
                 Console.WriteLine(name ?? "(isim yok)");
             }
             return 0;
+        }
+
+        /// <summary>Betikleme icin JSON ciktisi: "json games".</summary>
+        private static int CmdJson(string what)
+        {
+            if (what != "games")
+            {
+                Console.Error.WriteLine("Kullanim: achunter-cli json games");
+                return 1;
+            }
+            List<GameEntry> games = AppCatalog.Load(SteamPath());
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            sb.Append('[');
+            bool first = true;
+            foreach (GameEntry g in games)
+            {
+                if (!first)
+                    sb.Append(',');
+                first = false;
+                sb.Append("{\"appid\":").Append(g.AppId)
+                  .Append(",\"name\":\"").Append(JsonEscape(g.DisplayName)).Append('"')
+                  .Append(",\"installed\":").Append(g.Installed ? "true" : "false")
+                  .Append(",\"schema\":").Append(g.HasSchema ? "true" : "false")
+                  .Append('}');
+            }
+            sb.Append(']');
+            Console.WriteLine(sb.ToString());
+            return 0;
+        }
+
+        private static string JsonEscape(string s)
+        {
+            if (s == null)
+                return "";
+            System.Text.StringBuilder sb = new System.Text.StringBuilder(s.Length + 8);
+            foreach (char c in s)
+            {
+                switch (c)
+                {
+                    case '"': sb.Append("\\\""); break;
+                    case '\\': sb.Append("\\\\"); break;
+                    case '\n': sb.Append("\\n"); break;
+                    case '\r': sb.Append("\\r"); break;
+                    case '\t': sb.Append("\\t"); break;
+                    default:
+                        if (c < 32)
+                            sb.Append("\\u").Append(((int)c).ToString("x4"));
+                        else
+                            sb.Append(c);
+                        break;
+                }
+            }
+            return sb.ToString();
         }
 
         private static int CmdCatalog()
