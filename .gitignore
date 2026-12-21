@@ -1,0 +1,12 @@
+# Derleme ciktilari
+build/
+dist/
+
+# Derleyici ikilileri (build.ps1 gerekirse yeniden indirir)
+tools/roslyn/
+
+# Gecici dosyalar
+*.exe
+*.dll
+*.pdb
+*.user
